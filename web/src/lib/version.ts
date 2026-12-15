@@ -1,6 +1,6 @@
 // Single source of truth for the app version + changelog. The footer version
 // chip opens a modal rendering CHANGELOG; package.json is kept in sync manually.
-export const APP_VERSION = '0.19.0';
+export const APP_VERSION = '0.20.0';
 
 // GitHub repository — linked from the header (GitHub icon in the "More" menu).
 export const REPO_URL = 'https://github.com/x3kim/RAChecker';
@@ -16,6 +16,15 @@ export interface Release { version: string; date: string; title?: { de: string; 
 
 // Newest first. Dates are ISO (YYYY-MM-DD).
 export const CHANGELOG: Release[] = [
+  {
+    version: '0.20.0',
+    date: '2026-12-15',
+    title: { de: 'Sammlungs-Filter im Spiele-Tab & Ordner-Blacklist', en: 'Collection filter in Games tab & folder blacklist', ja: 'ゲームタブの所持フィルター＆除外フォルダ' },
+    changes: [
+      { type: 'feature', de: 'Der Spiele-Tab zeigt jetzt bei jedem Spiel, das du bereits in deiner Sammlung hast, direkt einen grünen Haken (in Karten, Tabelle und globaler Suche) — inklusive „Besitzt / Gesamt“-Zähler auf den System-Karten. Mit dem neuen Filter („Alle · In Sammlung · Fehlen“) siehst du auf einen Blick, welche Spiele dir für ein System noch fehlen. Danke an Used-Tomato8430 für das Feedback.', en: 'The Games tab now shows a green checkmark right next to every game already in your collection (across cards, table view, and global search) — plus an owned/total count on each system card. A new filter ("All · In collection · Missing") lets you see at a glance which games are missing from your collection. Thanks to Used-Tomato8430 for the suggestion.', ja: 'ゲームタブで、コレクションに所持している各ゲームの横に緑のチェックマークを表示するようになりました（カード・テーブル・全体検索に対応、機種カードにも所持数／総数を表示）。新しいフィルター（すべて・所持済み・未所持）で、未所持のゲームをひと目で確認できます。提案してくれた Used-Tomato8430 さんに感謝します。' },
+      { type: 'feature', de: 'Unterordner-Blacklist für Scans: Unter Einstellungen › Scannen & Überwachen lassen sich jetzt Ordnernamen (z. B. _bios, Hacks), relative Unterpfade oder ganze Ordnerpfade ausschließen — sie werden bei manuellen Scans, geplanter Prüfung und der Ordner-Überwachung komplett übersprungen.', en: 'Subfolder blacklist for scans: under Settings › Scanning & watching you can now exclude folder names (e.g. _bios, Hacks), relative subpaths, or full folder paths — skipped completely by manual scans, scheduled scans, and folder watching.', ja: 'スキャン用の除外サブフォルダ（ブラックリスト）：設定 › スキャンと監視からフォルダ名（例: _bios、Hacks）、相対パス、またはフルパスを除外できるようになりました。手動スキャン・スケジュールスキャン・フォルダ監視のいずれでもスキップされます。' },
+    ],
+  },
   {
     version: '0.19.0',
     date: '2026-09-26',
