@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/desktop-0.18-22e0ff" alt="Desktop-Version">
+  <img src="https://img.shields.io/badge/desktop-0.20-22e0ff" alt="Desktop-Version">
   <img src="https://img.shields.io/badge/android-0.7-39ff8b" alt="Android-Version">
   <img src="https://img.shields.io/badge/node-22.5%2B-ffb648" alt="Node 22.5+">
   <img src="https://img.shields.io/badge/lizenz-MIT-9d6bff" alt="MIT-Lizenz">
@@ -160,7 +160,7 @@ nicht anhand von Ordnernamen. Ein korrekt gedumptes ROM trifft, egal wie du sort
 - **Erkennung am Inhalt** — für jede Datei werden alle plausiblen Hashes berechnet und nachgeschlagen; der, den die Datenbank kennt, bestimmt Spiel *und* System. Ordnernamen sind egal.
 - **55+ Systeme** — NES/SNES/Mega Drive, Game Boy/GBA, N64, PlayStation, Saturn, Dreamcast, Arcade und mehr.
 - **Archive direkt lesbar** — `.zip`, `.7z`, `.rar` ohne manuelles Entpacken; Inhalte werden ebenfalls gecacht.
-- **Müll wird übersprungen** — `._*`-Reste, versteckte Dateien, Saves, Bilder und Textdateien.
+- **Müll wird übersprungen** — `._*`-Reste, versteckte Dateien, Saves, Bilder und Textdateien; in den Einstellungen lassen sich zusätzlich gezielt Unterordner (per Ordnername, relativem Unterpfad oder Vollpfad) per Blacklist ausschließen.
 - **Merkt sich alles** — unveränderte Dateien werden nicht neu gehasht; auf Wunsch tauchen bereits erfasste Dateien beim Neu-Scan gar nicht mehr auf.
 - **Läuft im Hintergrund** — Tab-Wechsel unterbricht Scan oder Sync nicht.
 - **Live-Fortschritt** — jeder Treffer erscheint sofort mit Boxart, Erfolgs-Anzahl und Punkten.
@@ -189,6 +189,7 @@ nicht anhand von Ordnernamen. Ein korrekt gedumptes ROM trifft, egal wie du sort
 - **Genres** — RetroAchievements kennt das Genre jedes Spiels, gibt es aber nie gesammelt heraus. RAChecker holt es deshalb einzeln pro Spiel in einem jederzeit abbrechbaren Hintergrund-Durchlauf (Einstellungen → Allgemein → Genres; automatisch für deine Spiele, die ganze Datenbank per Knopfdruck). RAs eigene Bezeichnungen sind sehr fein — *2D Platforming*, *Turn-Based RPG*, *Sports - Golf* —, deshalb werden sie auf die **19 Hauptgenres zusammengefasst, die RetroAchievements selbst definiert**, und beides bleibt erhalten: Sammlung nach Hauptgenre filtern, für die feineren das Sub-Genre-Feld aufklappen, und die Spieleliste nach Genre sortieren. Einmal geholt, überlebt es auch einen Neuaufbau der Hash-Datenbank.
 - **Duplikate (1G1R)** — dasselbe Spiel in mehreren Dateien wird gruppiert; Extra-Kopien direkt löschbar, deine Wunsch-Region bleibt.
 - **Passende Version finden** — bei einem Fehltreffer wird der Dateiname dem Spiel zugeordnet und die akzeptierten Versionen + RAPatches-Links werden gezeigt.
+- **Spiele-Browser & Fehlende-Spiele-Filter** — alle RetroAchievements-Spiele pro System durchstöbern (oder global suchen), mit grünem Haken bei vorhandenen Spielen und Filter (*Alle / In Sammlung / Fehlen*).
 - **RA-Weltabdeckung** — welchen Anteil aller RA-Spiele, -Erfolge und -Punkte deine Sammlung abdeckt, pro System.
 - **Exporte** — RetroArch `.lpl`, ES-DE/EmulationStation, Playnite, LaunchBox, CSV.
 - **Offline-Paket** — Hash-DB, Spieldetails und Bild-Cache als ein Archiv exportieren/importieren.

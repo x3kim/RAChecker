@@ -43,7 +43,9 @@ Tab **Scannen**:
 6. **CSV** exportiert das komplette Ergebnis.
 
 > Unter **Einstellungen** lässt sich festlegen, welche Systeme Sync/Scan überhaupt berücksichtigen
-> (Systemauswahl) — nicht interessierende Systeme werden dann komplett übersprungen.
+> (Systemauswahl) — nicht interessierende Systeme werden dann komplett übersprungen. Über die
+> **Unterordner-Blacklist** lassen sich zudem einzelne Ordnernamen (z. B. `_bios`, `Hacks`),
+> relative Unterpfade oder komplette Ordnerpfade von Scans und Ordner-Überwachung ausschließen.
 
 ### Ordnernamen sind optional
 Erkannt wird am **Inhalt**: Lässt sich das System an der Endung nicht ablesen
@@ -62,8 +64,9 @@ was den Scan bei mehrdeutigen Disc-Images etwas beschleunigt.
   RetroArch-Playlist (`.lpl`).
 - **Sammlung-Diff** — nach jedem Scan zeigt eine eigene Ansicht, was neu ist, seitdem Erfolge hat,
   verloren gegangen oder ganz verschwunden ist (Vergleich zum Stand vor dem Scan).
-- **Spiele** — pro (synchronisiertem) System alle Spiele mit Erfolgen durchstöbern; ein Spiel öffnen
-  zeigt Box-Art, alle **Erfolge mit Badges**, Punkte und die kompatiblen ROM-Versionen.
+- **Spiele** — pro (synchronisiertem) System alle Spiele mit Erfolgen durchstöbern (oder global suchen),
+  nach *Alle / In Sammlung / Fehlen* filtern und vorhandene Spiele direkt am grünen Haken erkennen;
+  ein Spiel öffnen zeigt Box-Art, alle **Erfolge mit Badges**, Punkte und die kompatiblen ROM-Versionen.
 - **Mastery** — dein RA-Fortschritt: Avatar, Punkte, gemeisterte Sets, Completion % pro Spiel
   (eigene Daten via API). Klick auf das Profil oben rechts führt auch hierher.
 - **Design** — über das Paletten-Symbol oben rechts (oder Einstellungen) zwischen 6 Themes wechseln

@@ -184,6 +184,7 @@ addColumn('library', 'raw_sha1 TEXT'); // raw file sha1 — Redump CHD / MAME <d
 addColumn('library', 'region TEXT');
 addColumn('library', 'langs TEXT');
 db.exec('CREATE INDEX IF NOT EXISTS idx_library_region ON library(region)');
+db.exec("CREATE INDEX IF NOT EXISTS idx_library_match_game ON library(match_game_id) WHERE status = 'match' AND match_game_id IS NOT NULL");
 
 // Canonical ROM names from API_GetGameHashes, keyed by hash and kept OUTSIDE
 // the `hashes` table — a console re-sync rebuilds that table from scratch and
@@ -1288,24 +1289,32 @@ export function deleteLibraryByPaths(paths) {
 // ---- cached games browse --------------------------------------------------
 // Whitelisted ORDER BY clauses — never interpolate a raw `sort` value into SQL.
 const GAME_SORTS = {
-  points: 'points DESC, title',
-  achievements: 'num_achievements DESC, title',
-  title: 'title COLLATE NOCASE, points DESC',
+  points: 'g.points DESC, g.title',
+  achievements: 'g.num_achievements DESC, g.title',
+  title: 'g.title COLLATE NOCASE, g.points DESC',
   // Games without a fetched genre go last instead of leading the list.
-  genre: "CASE WHEN genre_major IS NULL OR genre_major = '' THEN 1 ELSE 0 END, genre_major COLLATE NOCASE, title COLLATE NOCASE",
+  genre: "CASE WHEN g.genre_major IS NULL OR g.genre_major = '' THEN 1 ELSE 0 END, g.genre_major COLLATE NOCASE, g.title COLLATE NOCASE",
 };
-export function getGamesByConsole(consoleId, { q, limit = 120, offset = 0, sort } = {}) {
-  let sql = 'SELECT id, console_id, title, image_icon, num_achievements, points, num_leaderboards, genre, genre_major FROM games WHERE console_id = ?';
+const OWNED_EXPR = "EXISTS(SELECT 1 FROM library l WHERE l.status = 'match' AND l.match_game_id = g.id)";
+function ownedFilterClause(owned) {
+  if (owned === 'owned') return ` AND ${OWNED_EXPR}`;
+  if (owned === 'missing') return ` AND NOT ${OWNED_EXPR}`;
+  return '';
+}
+export function getGamesByConsole(consoleId, { q, limit = 120, offset = 0, sort, owned } = {}) {
+  let sql = `SELECT g.id, g.console_id, g.title, g.image_icon, g.num_achievements, g.points, g.num_leaderboards, g.genre, g.genre_major, ${OWNED_EXPR} AS owned FROM games g WHERE g.console_id = ?`;
   const params = [consoleId];
-  if (q) { sql += ' AND title LIKE ?'; params.push(`%${q}%`); }
+  if (q) { sql += ' AND g.title LIKE ?'; params.push(`%${q}%`); }
+  sql += ownedFilterClause(owned);
   sql += ' ORDER BY ' + (GAME_SORTS[sort] || GAME_SORTS.points) + ' LIMIT ? OFFSET ?';
   params.push(limit, offset);
-  return db.prepare(sql).all(...params);
+  return db.prepare(sql).all(...params).map((r) => ({ ...r, owned: Boolean(r.owned) }));
 }
-export function countGamesByConsole(consoleId, { q } = {}) {
-  let sql = 'SELECT COUNT(*) AS n FROM games WHERE console_id = ?';
+export function countGamesByConsole(consoleId, { q, owned } = {}) {
+  let sql = 'SELECT COUNT(*) AS n FROM games g WHERE g.console_id = ?';
   const params = [consoleId];
-  if (q) { sql += ' AND title LIKE ?'; params.push(`%${q}%`); }
+  if (q) { sql += ' AND g.title LIKE ?'; params.push(`%${q}%`); }
+  sql += ownedFilterClause(owned);
   return db.prepare(sql).get(...params).n;
 }
 
@@ -1321,7 +1330,7 @@ const SEARCH_STOPWORDS = new Set([
 // query words to appear in a title (AND) so "oracle of ages" no longer matches
 // "Legend of Mana"; falls back to an OR match only when AND finds nothing (typos
 // / extra words). Ranked by how many words matched, then points.
-export function searchGames(q, { limit = 60 } = {}) {
+export function searchGames(q, { limit = 60, owned } = {}) {
   const norm = normalizeTitle(q);
   if (!norm) return [];
   const all = [...new Set(norm.split(' ').filter((t) => t.length >= 2))].slice(0, 10);
@@ -1332,17 +1341,19 @@ export function searchGames(q, { limit = 60 } = {}) {
 
   const scoreExpr = tokens.map(() => '(CASE WHEN g.title_norm LIKE ? THEN 1 ELSE 0 END)').join(' + ');
   const likes = tokens.map((t) => `%${t}%`);
+  const ownedSql = ownedFilterClause(owned);
   const run = (connective) => {
     const whereExpr = tokens.map(() => 'g.title_norm LIKE ?').join(` ${connective} `);
     // params: score likes..., where likes..., limit
     return db.prepare(`
       SELECT g.id, g.console_id, g.title, g.image_icon, g.num_achievements, g.points, g.genre, g.genre_major,
              c.name AS console_name, c.short_code AS console_short,
+             ${OWNED_EXPR} AS owned,
              (${scoreExpr}) AS score
       FROM games g JOIN consoles c ON c.id = g.console_id
-      WHERE ${whereExpr}
+      WHERE (${whereExpr})${ownedSql}
       ORDER BY score DESC, g.points DESC, g.title
-      LIMIT ?`).all(...likes, ...likes, limit);
+      LIMIT ?`).all(...likes, ...likes, limit).map((r) => ({ ...r, owned: Boolean(r.owned) }));
   };
 
   const strict = run('AND');
@@ -1444,6 +1455,16 @@ export function getOwnedGameIdSet() {
     "SELECT DISTINCT match_game_id AS id FROM library WHERE status='match' AND match_game_id IS NOT NULL"
   ).all();
   return new Set(rows.map((r) => r.id));
+}
+
+export function getOwnedCountsByConsole() {
+  const rows = db.prepare(`
+    SELECT g.console_id AS console_id, COUNT(DISTINCT l.match_game_id) AS n
+    FROM library l
+    JOIN games g ON g.id = l.match_game_id
+    WHERE l.status = 'match' AND l.match_game_id IS NOT NULL
+    GROUP BY g.console_id`).all();
+  return new Map(rows.map((r) => [r.console_id, r.n]));
 }
 
 // A single cached game row (no network) — used to enrich claims/wishlist items.

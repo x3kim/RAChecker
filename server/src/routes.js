@@ -18,7 +18,7 @@ import {
   upsertLibraryItem, backupTo, autoBackup, listBackups, stageRestore,
   snapshotLibraryBaseline, getCollectionDiff,
   getLibraryPaths, countLibraryRowsForPaths, deleteLibraryByPaths,
-  getLibraryFilesForGame, getOwnedGameIdSet, getGameById, findGamesByTitle,
+  getLibraryFilesForGame, getOwnedGameIdSet, getOwnedCountsByConsole, getGameById, findGamesByTitle,
   getCoverageStats, getRecentSessions, getPlaytimeByGame, playtimeTotals, clearSessions,
   exportSessions, importSessions, libraryTagFacets, hashNameStats,
   setGameGenre, genreStats, genreFacets, libraryGenreFacets, libraryMajorGenreFacets,
@@ -70,6 +70,16 @@ function getEnabledConsoles() {
 function getRegionPriority() {
   const v = getSetting('regionPriority', null);
   return Array.isArray(v) ? v.map(String).filter(Boolean) : [];
+}
+// Subfolder blacklist for scans: folder names, relative subpaths, or full paths.
+function getScanBlacklist() {
+  const v = getSetting('scanBlacklist', []);
+  return Array.isArray(v) ? [...new Set(v.map((s) => String(s).trim()).filter(Boolean))] : [];
+}
+function normalizeOwnedParam(v) {
+  if (v === 'owned' || v === '1' || v === 'true') return 'owned';
+  if (v === 'missing' || v === '0' || v === 'false') return 'missing';
+  return undefined;
 }
 // Bytes threshold for copying a big file to local temp before hashing (0=off).
 function bigFileCopyBytes() {
@@ -420,6 +430,7 @@ export async function registerRoutes(app) {
     const consoles = getConsoles();
     const sync = getSyncState();
     const syncById = new Map(sync.map((s) => [s.console_id, s]));
+    const ownedByConsole = getOwnedCountsByConsole();
     const w = watchStatus();
     // Surface the most recent matches the watcher auto-found so the UI can toast
     // them. Only matches are interesting for a notification.
@@ -452,6 +463,7 @@ export async function registerRoutes(app) {
           syncedAt: s?.synced_at ?? null,
           gameCount: s?.game_count ?? 0,
           hashCount: s?.hash_count ?? 0,
+          ownedCount: ownedByConsole.get(c.id) ?? 0,
           stale: consoleNeedsSync(c.id),
           syncStatus: s?.status ?? null,
         };
@@ -478,6 +490,7 @@ export async function registerRoutes(app) {
     scanFileTimeoutSec: Number(getSetting('scanFileTimeoutSec', 600)),
     scanConcurrency: Math.max(1, Math.min(16, Number(getSetting('scanConcurrency', 1)) || 1)),
     skipCollected: !!getSetting('skipCollected', false),
+    scanBlacklist: getScanBlacklist(),
     enabledConsoles: getEnabledConsoles(),
     bigFileCopy: config.bigFileCopy,
     rateLimit: config.rateLimit,
@@ -539,6 +552,11 @@ export async function registerRoutes(app) {
       const list = Array.isArray(body.regionPriority)
         ? body.regionPriority.map((s) => String(s).trim()).filter(Boolean).slice(0, 64) : [];
       setSetting('regionPriority', [...new Set(list)]);
+    }
+    if ('scanBlacklist' in body) {
+      const list = Array.isArray(body.scanBlacklist)
+        ? body.scanBlacklist.map((s) => String(s).trim()).filter(Boolean).slice(0, 500) : [];
+      setSetting('scanBlacklist', [...new Set(list)]);
     }
     return { ok: true, ...settingsPayload() };
   });
@@ -839,6 +857,7 @@ export async function registerRoutes(app) {
       bigFileCopyBytes: bigFileCopyBytes(),
       bigFileMaxBytes: bigFileMaxBytes(),
       skipCollected: !!getSetting('skipCollected', false),
+      blacklist: getScanBlacklist(),
       emit: fanout,
     });
     activeScan = { id: scanId, controller, rootPath, sid, listeners, scanner };
@@ -1108,8 +1127,14 @@ export async function registerRoutes(app) {
   // ---- browse cached games by console -------------------------------------
   app.get('/api/console/:id/games', async (req) => {
     const id = Number(req.params.id);
-    const { q, limit, offset, sort } = req.query;
-    const opts = { q: q || undefined, limit: limit ? Number(limit) : 120, offset: offset ? Number(offset) : 0, sort: sort || undefined };
+    const { q, limit, offset, sort, owned } = req.query;
+    const opts = {
+      q: q || undefined,
+      limit: limit ? Number(limit) : 120,
+      offset: offset ? Number(offset) : 0,
+      sort: sort || undefined,
+      owned: normalizeOwnedParam(owned),
+    };
     return { total: countGamesByConsole(id, opts), games: getGamesByConsole(id, opts) };
   });
 
@@ -1206,7 +1231,10 @@ export async function registerRoutes(app) {
   app.get('/api/games/search', async (req) => {
     const q = (req.query.q || '').trim();
     if (q.length < 2) return [];
-    return searchGames(q, { limit: Number(req.query.limit) || 60 });
+    return searchGames(q, {
+      limit: Number(req.query.limit) || 60,
+      owned: normalizeOwnedParam(req.query.owned),
+    });
   });
 
   // ---- your RetroAchievements progress ------------------------------------

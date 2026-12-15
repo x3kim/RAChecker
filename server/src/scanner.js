@@ -4,7 +4,7 @@
 import { readdir, stat, unlink, statfs } from 'node:fs/promises';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
-import { join, extname, basename, relative, sep } from 'node:path';
+import { join, extname, basename, dirname, relative, resolve, isAbsolute, sep } from 'node:path';
 import {
   CONSOLE_BY_ID, EXT_TO_CONSOLES, ARCHIVE_EXTS,
   consoleFromFolderSegments,
@@ -45,6 +45,35 @@ function isIgnoredFile(name) {
 }
 
 function isArchive(ext) { return ARCHIVE_EXTS.has(ext); }
+
+function normPathKey(p) {
+  const s = String(p || '').replace(/[\\/]+/g, '/').replace(/\/+$/, '');
+  return process.platform === 'win32' ? s.toLowerCase() : s;
+}
+
+function compileBlacklist(entries) {
+  const names = new Set();
+  const absPaths = [];
+  const relPaths = [];
+  for (const raw of (Array.isArray(entries) ? entries : [])) {
+    const s = String(raw || '').trim();
+    if (!s) continue;
+    // Bare folder name (no slashes or drive colon) matches any subfolder of that name.
+    if (!/[\\/:]/.test(s)) {
+      names.add(s.toLowerCase());
+      continue;
+    }
+    if (isAbsolute(s) || /^[a-zA-Z]:[\\/]/.test(s) || s.startsWith('\\\\')) {
+      const k = normPathKey(resolve(s));
+      if (k) absPaths.push(k);
+    } else {
+      const cleaned = s.replace(/^(?:\.[\\/])+/, '').replace(/^[\\/]+/, '');
+      const k = normPathKey(cleaned);
+      if (k) relPaths.push(k);
+    }
+  }
+  return { names, absPaths, relPaths };
+}
 
 // Statuses worth persisting into the collection (skip silent/skipped rows).
 const PERSISTED_STATUS = new Set(['match', 'no_match', 'needs_rahasher', 'unsupported', 'ambiguous', 'error']);
@@ -142,7 +171,7 @@ function withTimeout(promise, ms, onTimeout) {
 const TIMEOUT_RESULT = { status: 'error', message: 'Zeitüberschreitung — Datei übersprungen (Timeout in Einstellungen erhöhen, z.B. für große Images auf Netzlaufwerken)' };
 
 export class Scanner {
-  constructor({ rootPath, scanId, emit = () => {}, signal, onlyConsole = null, fileTimeoutMs = 5 * 60 * 1000, enabledConsoles = null, bigFileCopyBytes = 0, bigFileMaxBytes = 0, skipCollected = false } = {}) {
+  constructor({ rootPath, scanId, emit = () => {}, signal, onlyConsole = null, fileTimeoutMs = 5 * 60 * 1000, enabledConsoles = null, bigFileCopyBytes = 0, bigFileMaxBytes = 0, skipCollected = false, blacklist = [] } = {}) {
     this.rootPath = rootPath;
     this.scanId = scanId;
     this.emit = emit;
@@ -152,6 +181,7 @@ export class Scanner {
     // Skip files already in the collection & unchanged — not re-listed, not
     // re-emitted, so a re-scan only surfaces genuinely new/changed files.
     this.skipCollected = !!skipCollected;
+    this.blacklist = compileBlacklist(blacklist);
     // Set of console ids the user cares about (null = all). Files of any other
     // system are skipped entirely so a scan does no work for them.
     this.enabledConsoles = enabledConsoles instanceof Set ? enabledConsoles : (Array.isArray(enabledConsoles) ? new Set(enabledConsoles) : null);
@@ -179,6 +209,46 @@ export class Scanner {
     if (!this.enabledConsoles) return true;
     if (id == null) return true;
     return this.enabledConsoles.has(id);
+  }
+
+  isBlacklistedDir(fullPath, dirName) {
+    const { names, absPaths, relPaths } = this.blacklist;
+    if (names.size && dirName && names.has(dirName.toLowerCase())) return true;
+    if (absPaths.length) {
+      const fullNorm = normPathKey(resolve(fullPath));
+      if (absPaths.some((p) => fullNorm === p || fullNorm.startsWith(p + '/'))) return true;
+    }
+    if (relPaths.length && this.rootPath) {
+      const rel = relative(this.rootPath, fullPath);
+      if (rel && !rel.startsWith('..')) {
+        const relNorm = normPathKey(rel);
+        if (relPaths.some((p) => relNorm === p || relNorm.startsWith(p + '/'))) return true;
+      }
+    }
+    return false;
+  }
+
+  isBlacklistedPath(filePath) {
+    const dir = dirname(filePath);
+    const { names, absPaths, relPaths } = this.blacklist;
+    const rel = this.rootPath ? relative(this.rootPath, dir) : '';
+    const insideRoot = rel && rel !== '.' && !rel.startsWith('..');
+    if (insideRoot) {
+      for (const seg of rel.split(/[\\/]/)) {
+        if (!seg) continue;
+        if (IGNORE_DIRS.has(seg.toLowerCase()) || seg.startsWith('.')) return true;
+        if (names.has(seg.toLowerCase())) return true;
+      }
+      if (relPaths.length) {
+        const relNorm = normPathKey(rel);
+        if (relPaths.some((p) => relNorm === p || relNorm.startsWith(p + '/'))) return true;
+      }
+    }
+    if (absPaths.length) {
+      const dirNorm = normPathKey(resolve(dir));
+      if (absPaths.some((p) => dirNorm === p || dirNorm.startsWith(p + '/'))) return true;
+    }
+    return false;
   }
 
   // Is there enough free space on the temp volume to hold a copy of `size`
@@ -315,6 +385,7 @@ export class Scanner {
       const full = join(dir, ent.name);
       if (ent.isDirectory()) {
         if (IGNORE_DIRS.has(ent.name.toLowerCase()) || ent.name.startsWith('.')) continue;
+        if (this.isBlacklistedDir(full, ent.name)) continue;
         yield* this.walk(full);
       } else if (ent.isFile()) {
         if (isIgnoredFile(ent.name)) continue; // ._*, dotfiles, Thumbs.db, …
@@ -471,6 +542,7 @@ export class Scanner {
 
   async processFile(filePath) {
     if (this.cancelled) return;
+    if (this.isBlacklistedPath(filePath)) return;
     const ext = extname(filePath).toLowerCase();
     let st;
     try { st = await stat(filePath); } catch { return; }

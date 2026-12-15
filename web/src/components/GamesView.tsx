@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Trophy, Search, ArrowLeft, DatabaseZap, Star } from 'lucide-react';
+import { Trophy, Search, ArrowLeft, DatabaseZap, Star, CheckCircle2 } from 'lucide-react';
 import type { AppStatus } from '../lib/api';
 import { api, imageUrl } from '../lib/api';
 import { ConsoleIcon, ViewToggle } from './ui';
@@ -7,10 +7,13 @@ import { SkeletonGrid } from './Skeleton';
 import { useI18n } from '../lib/i18n';
 import { useViewMode } from '../lib/viewmode';
 
+type OwnedFilter = 'all' | 'owned' | 'missing';
+
 export function GamesView({ status, onOpenGame, goSync }: {
   status: AppStatus | null; onOpenGame: (id: number) => void; goSync: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const locale = lang === 'de' ? 'de-DE' : lang === 'ja' ? 'ja-JP' : 'en-US';
   const [sel, setSel] = useState<number | null>(null);
   const [games, setGames] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
@@ -18,11 +21,14 @@ export function GamesView({ status, onOpenGame, goSync }: {
   const [loading, setLoading] = useState(false);
   const [limit, setLimit] = useState(60);
   const [sortKey, setSortKey] = useState('points');
+  const [ownedFilter, setOwnedFilter] = useState<OwnedFilter>('all');
   const [sysSort, setSysSort] = useState<'count' | 'name'>('count');
   const [globalQ, setGlobalQ] = useState('');
   const [globalResults, setGlobalResults] = useState<any[]>([]);
   const [globalLoading, setGlobalLoading] = useState(false);
   const [mode, setMode] = useViewMode('games');
+
+  const ownedParam = ownedFilter === 'all' ? undefined : ownedFilter;
 
   const synced = useMemo(() => {
     const arr = (status?.consoles ?? []).filter((c) => c.gameCount > 0);
@@ -37,14 +43,14 @@ export function GamesView({ status, onOpenGame, goSync }: {
     let cancelled = false;
     setLoading(true);
     const h = setTimeout(() => {
-      api.consoleGames(sel, { q: search.trim() || undefined, limit, sort: sortKey }).then((r) => {
+      api.consoleGames(sel, { q: search.trim() || undefined, limit, sort: sortKey, owned: ownedParam }).then((r) => {
         if (cancelled) return;
         setGames(r.games); setTotal(r.total);
       }).catch(() => { if (!cancelled) setGames([]); })
         .finally(() => { if (!cancelled) setLoading(false); });
     }, 250);
     return () => { cancelled = true; clearTimeout(h); };
-  }, [sel, search, limit, sortKey]);
+  }, [sel, search, limit, sortKey, ownedParam]);
 
   useEffect(() => {
     const q = globalQ.trim();
@@ -52,12 +58,12 @@ export function GamesView({ status, onOpenGame, goSync }: {
     let cancelled = false;
     setGlobalLoading(true);
     const h = setTimeout(() => {
-      api.searchGames(q, 48).then((r) => { if (!cancelled) setGlobalResults(r); })
+      api.searchGames(q, 48, ownedParam).then((r) => { if (!cancelled) setGlobalResults(r); })
         .catch(() => { if (!cancelled) setGlobalResults([]); })
         .finally(() => { if (!cancelled) setGlobalLoading(false); });
     }, 250);
     return () => { cancelled = true; clearTimeout(h); };
-  }, [globalQ]);
+  }, [globalQ, ownedParam]);
 
   // ---- system picker ----
   if (sel == null) {
@@ -78,13 +84,16 @@ export function GamesView({ status, onOpenGame, goSync }: {
 
         {globalQ.trim().length >= 2 ? (
           <div className="flex flex-col gap-2.5">
-            <div className="flex items-center justify-between gap-3 min-h-[30px]">
+            <div className="flex items-center justify-between gap-3 flex-wrap min-h-[30px]">
               {!globalLoading && globalResults.length > 0 ? (
                 <div className="font-mono text-ink-dim text-base">
                   {globalResults.length === 1 ? t('games.resultsCount1') : t('games.resultsCount', { n: globalResults.length })}
                 </div>
               ) : <span />}
-              <ViewToggle mode={mode} onChange={setMode} />
+              <div className="flex items-center gap-2 flex-wrap">
+                <CollectionFilter value={ownedFilter} onChange={setOwnedFilter} />
+                <ViewToggle mode={mode} onChange={setMode} />
+              </div>
             </div>
             {globalLoading && <div className="font-mono text-ink-dim text-center py-4">{t('common.searching')}</div>}
             {!globalLoading && globalResults.length === 0 && <div className="font-mono text-ink-dim text-center py-4">{t('common.nothing')}</div>}
@@ -98,7 +107,14 @@ export function GamesView({ status, onOpenGame, goSync }: {
                     {g.image_icon ? <img src={imageUrl(g.image_icon)} width={40} height={40} loading="lazy" className="rounded shrink-0" style={{ border: '1px solid var(--color-crt-line)', objectFit: 'contain' }} alt="" />
                       : <span className="shrink-0 grid place-items-center rounded" style={{ width: 40, height: 40, border: '1px solid var(--color-crt-line)' }}><Trophy size={16} className="text-ink-dim" /></span>}
                     <div className="min-w-0 flex-1">
-                      <div className="font-body text-sm text-ink-hi truncate" title={g.title}>{g.title}</div>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-body text-sm text-ink-hi truncate" title={g.title}>{g.title}</span>
+                        {g.owned && (
+                          <span className="inline-flex shrink-0 text-neon-green" title={t('games.ownedTip')} aria-label={t('games.ownedTip')}>
+                            <CheckCircle2 size={15} />
+                          </span>
+                        )}
+                      </div>
                       <div className="font-mono text-base text-ink-dim flex items-center gap-1.5"><ConsoleIcon id={g.console_id} size={13} /> {g.console_name} · <span className="text-neon-amber">{g.num_achievements}</span></div>
                     </div>
                   </button>
@@ -128,7 +144,18 @@ export function GamesView({ status, onOpenGame, goSync }: {
                 <ConsoleIcon id={c.id} short={c.short_code} size={34} />
                 <div className="min-w-0 flex-1">
                   <div className="font-body text-sm text-ink-hi truncate" title={c.name}>{c.name}</div>
-                  <div className="font-mono text-base text-neon-cyan">{t('games.gamesCount', { n: c.gameCount.toLocaleString('de-DE') })}</div>
+                  <div className="font-mono text-base text-neon-cyan flex items-center gap-1.5">
+                    {c.ownedCount ? (
+                      <>
+                        <span className="text-neon-green inline-flex items-center gap-1" title={t('games.ownedOfTotal', { o: c.ownedCount, n: c.gameCount })}>
+                          <CheckCircle2 size={13} /> {c.ownedCount.toLocaleString(locale)}
+                        </span>
+                        <span className="text-ink-dim">/ {c.gameCount.toLocaleString(locale)}</span>
+                      </>
+                    ) : (
+                      t('games.gamesCount', { n: c.gameCount.toLocaleString(locale) })
+                    )}
+                  </div>
                 </div>
               </button>
             ))}
@@ -152,7 +179,8 @@ export function GamesView({ status, onOpenGame, goSync }: {
           <Search size={16} className="text-ink-dim" />
           <input className="input !border-0 !bg-transparent !px-0 focus:!shadow-none" value={search} onChange={(e) => { setSearch(e.target.value); setLimit(60); }} placeholder={t('games.searchPlaceholder')} />
         </div>
-        <span className="font-mono text-ink-dim text-base">{t('games.gamesCount', { n: total.toLocaleString('de-DE') })}</span>
+        <span className="font-mono text-ink-dim text-base">{t('games.gamesCount', { n: total.toLocaleString(locale) })}</span>
+        <CollectionFilter value={ownedFilter} onChange={(v) => { setOwnedFilter(v); setLimit(60); }} />
         <select className="input !w-auto !py-1.5" value={sortKey} onChange={(e) => { setSortKey(e.target.value); setLimit(60); }} title={t('games.sort')}>
           <option value="points">{t('games.sortPoints')}</option>
           <option value="achievements">{t('games.sortAch')}</option>
@@ -174,7 +202,14 @@ export function GamesView({ status, onOpenGame, goSync }: {
                 ? <img src={imageUrl(g.image_icon)} width={44} height={44} loading="lazy" className="rounded shrink-0" style={{ border: '1px solid var(--color-crt-line)' }} alt="" />
                 : <span className="shrink-0 grid place-items-center rounded" style={{ width: 44, height: 44, border: '1px solid var(--color-crt-line)' }}><Trophy size={18} className="text-ink-dim" /></span>}
               <div className="min-w-0 flex-1">
-                <div className="font-body text-sm text-ink-hi truncate" title={g.title}>{g.title}</div>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="font-body text-sm text-ink-hi truncate" title={g.title}>{g.title}</span>
+                  {g.owned && (
+                    <span className="inline-flex shrink-0 text-neon-green" title={t('games.ownedTip')} aria-label={t('games.ownedTip')}>
+                      <CheckCircle2 size={15} />
+                    </span>
+                  )}
+                </div>
                 <div className="font-mono text-base flex items-center gap-3 mt-0.5">
                   <span className="text-neon-amber inline-flex items-center gap-1"><Trophy size={12} /> {g.num_achievements}</span>
                   <span className="text-neon-cyan inline-flex items-center gap-1"><Star size={12} /> {g.points}</span>
@@ -195,10 +230,32 @@ export function GamesView({ status, onOpenGame, goSync }: {
   );
 }
 
+function CollectionFilter({ value, onChange }: { value: OwnedFilter; onChange: (v: OwnedFilter) => void }) {
+  const { t } = useI18n();
+  const opts: { id: OwnedFilter; label: string; color: string; glow: string; icon?: boolean }[] = [
+    { id: 'all', label: t('games.filterAll'), color: 'var(--color-neon-cyan)', glow: 'var(--shadow-glow-cyan)' },
+    { id: 'owned', label: t('games.filterOwned'), color: 'var(--color-neon-green)', glow: 'var(--shadow-glow-green)', icon: true },
+    { id: 'missing', label: t('games.filterMissing'), color: 'var(--color-neon-amber)', glow: 'var(--shadow-glow-amber)' },
+  ];
+  return (
+    <div className="flex items-center gap-1.5">
+      {opts.map((o) => (
+        <button key={o.id} type="button" onClick={() => onChange(o.id)} aria-pressed={value === o.id}
+          className="btn !py-1.5 !px-2.5 text-sm flex items-center gap-1.5"
+          style={value === o.id ? { borderColor: o.color, boxShadow: o.glow } : {}}>
+          {o.icon && <CheckCircle2 size={14} className="text-neon-green shrink-0" />}
+          <span>{o.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // Dense one-row-per-game table view (shared by the console grid + global search).
 function GameTable({ games, onOpenGame, showConsole = false }: {
   games: any[]; onOpenGame: (id: number) => void; showConsole?: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <div className="panel !rounded-lg overflow-hidden divide-y" style={{ borderColor: 'var(--color-crt-line)' }}>
       {games.map((g) => (
@@ -207,6 +264,9 @@ function GameTable({ games, onOpenGame, showConsole = false }: {
           {g.image_icon
             ? <img src={imageUrl(g.image_icon)} width={28} height={28} loading="lazy" className="rounded shrink-0" style={{ border: '1px solid var(--color-crt-line)', objectFit: 'contain' }} alt="" />
             : <span className="shrink-0 grid place-items-center rounded" style={{ width: 28, height: 28, border: '1px solid var(--color-crt-line)' }}><Trophy size={13} className="text-ink-dim" /></span>}
+          <span className="w-5 shrink-0 flex items-center justify-center" title={g.owned ? t('games.ownedTip') : undefined}>
+            {g.owned && <CheckCircle2 size={16} className="text-neon-green" aria-label={t('games.ownedTip')} />}
+          </span>
           <span className="font-body text-sm text-ink-hi flex-1 min-w-0 truncate" title={g.title}>{g.title}</span>
           <span className="font-mono text-sm text-ink-dim hidden md:block w-40 shrink-0 truncate" title={g.genre || g.genre_major || ''}>{g.genre_major || ''}</span>
           {showConsole && (

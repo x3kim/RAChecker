@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ComponentType } from 'react';
 import { Save, FolderOpen, HardDriveDownload, Cpu, CheckCircle2, KeyRound, Clock, Info, Palette, Check, Eye, EyeOff, LogIn, LogOut, UserRound, ExternalLink, Type, Database, Trash2, RefreshCw, Archive, Download, RotateCcw, Power, Gauge, HardDrive, MonitorSmartphone, Files, Settings2, CalendarClock } from 'lucide-react';
-import { ImageDown, Sparkles, Play, Joystick, AlertTriangle, Upload, Package } from 'lucide-react';
+import { ImageDown, Sparkles, Play, Joystick, AlertTriangle, Upload, Package, Plus, X, FolderX } from 'lucide-react';
 import type { AppStatus, CacheTtls, BackupInfo, WatchStatus, StorageInfo, BigFileCopy, RateLimit, ScheduleStatus, EmulatorStatus, PresenceStatus, OfflineReadiness } from '../lib/api';
 import { api, openStream } from '../lib/api';
 import { useJobs } from '../lib/jobs';
@@ -132,6 +132,10 @@ export function Settings({ status, refresh, onAuthChange, theme, changeTheme }: 
   const [scanConcurrency, setScanConcurrency] = useState(1);
   const [concSaved, setConcSaved] = useState(false);
   const [skipCollected, setSkipCollected] = useState(false);
+  const [blacklist, setBlacklist] = useState<string[]>([]);
+  const [blInput, setBlInput] = useState('');
+  const [blPicker, setBlPicker] = useState(false);
+  const [blSaved, setBlSaved] = useState(false);
   const [schedule, setSchedule] = useState<ScheduleStatus | null>(null);
   useEffect(() => { api.schedule().then(setSchedule).catch(() => {}); }, []);
   const saveSchedule = async (patch: { enabled?: boolean; time?: string }) => {
@@ -142,6 +146,7 @@ export function Settings({ status, refresh, onAuthChange, theme, changeTheme }: 
     setTtls(s.cacheTtls); setScanTimeout(s.scanFileTimeoutSec);
     setScanConcurrency(s.scanConcurrency ?? 1);
     setSkipCollected(!!s.skipCollected);
+    setBlacklist(Array.isArray(s.scanBlacklist) ? s.scanBlacklist : []);
     setEnabledConsoles(s.enabledConsoles);
     setBigFile(s.bigFileCopy ?? { enabled: false, thresholdMB: 1024, maxThresholdMB: 8192 });
     setRateLimit(s.rateLimit ?? { minIntervalMs: 0, maxRetries: 0 });
@@ -157,6 +162,25 @@ export function Settings({ status, refresh, onAuthChange, theme, changeTheme }: 
     const next = !skipCollected;
     setSkipCollected(next);
     try { await api.saveServerSettings({ skipCollected: next }); } catch { setSkipCollected(!next); }
+  };
+  const saveBlacklist = async (next: string[]) => {
+    const clean = [...new Set(next.map((s) => s.trim()).filter(Boolean))];
+    setBlacklist(clean);
+    try {
+      const r = await api.saveServerSettings({ scanBlacklist: clean });
+      setBlacklist(Array.isArray(r.scanBlacklist) ? r.scanBlacklist : clean);
+      setBlSaved(true);
+      setTimeout(() => setBlSaved(false), 1800);
+    } catch { /* ignore */ }
+  };
+  const addBlacklist = (raw: string) => {
+    const val = raw.trim();
+    if (!val) return;
+    saveBlacklist([...blacklist, val]);
+    setBlInput('');
+  };
+  const removeBlacklist = (item: string) => {
+    saveBlacklist(blacklist.filter((x) => x !== item));
   };
   useEffect(() => { loadSettings(); }, []);
 
@@ -642,6 +666,47 @@ export function Settings({ status, refresh, onAuthChange, theme, changeTheme }: 
           <button className="btn btn-primary" onClick={saveSystems} disabled={systemsEmpty}><Save size={16} /> {systemsSaved ? t('set.saved') : t('set.save')}</button>
           {systemsEmpty && <span className="font-mono text-sm" style={{ color: 'var(--color-neon-red)' }}>{t('set.systemsMinOne')}</span>}
         </div>
+      </section>
+
+      {/* Excluded subfolders (blacklist) */}
+      <section className="panel p-5">
+        <h2 className="font-display text-sm text-glow-cyan flex items-center gap-2"><FolderX size={16} /> {t('set.blacklist')}</h2>
+        <p className="font-body text-ink-mid mt-2 text-sm leading-relaxed">{t('set.blacklistDesc')}</p>
+        <div className="flex flex-col sm:flex-row gap-2 mt-3">
+          <input
+            className="input flex-1 font-mono"
+            value={blInput}
+            onChange={(e) => setBlInput(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addBlacklist(blInput); } }}
+            placeholder={t('set.blacklistPlaceholder')}
+          />
+          <button className="btn btn-primary" onClick={() => addBlacklist(blInput)} disabled={!blInput.trim()}>
+            <Plus size={16} /> {t('set.blacklistAdd')}
+          </button>
+          <button className="btn" onClick={() => setBlPicker(true)}>
+            <FolderOpen size={16} /> {t('set.blacklistPick')}
+          </button>
+        </div>
+        {blacklist.length === 0 ? (
+          <div className="font-mono text-sm text-ink-dim panel !rounded-lg p-3 mt-3">{t('set.blacklistEmpty')}</div>
+        ) : (
+          <div className="mt-3 flex flex-col gap-1.5">
+            {blacklist.map((entry) => (
+              <div key={entry} className="panel !rounded-lg px-3 py-2 flex items-center gap-2">
+                <FolderX size={14} className="text-neon-amber shrink-0" />
+                <span className="font-mono text-sm text-ink-hi flex-1 truncate" title={entry}>{entry}</span>
+                <button className="btn !p-1" onClick={() => removeBlacklist(entry)} title={t('set.blacklistRemove')} aria-label={t('set.blacklistRemove')}>
+                  <X size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        {blSaved && (
+          <div className="font-mono text-sm text-neon-green mt-2 inline-flex items-center gap-1">
+            <Check size={14} /> {t('set.saved')}
+          </div>
+        )}
       </section>
 
       {/* Big-file local copy (#5) */}
@@ -1202,6 +1267,7 @@ export function Settings({ status, refresh, onAuthChange, theme, changeTheme }: 
       )}
 
       {picker && <FolderPicker initialPath={root} onPick={(p) => { setRoot(p); setPicker(false); }} onClose={() => setPicker(false)} />}
+      {blPicker && <FolderPicker initialPath={root || status?.romRoot || ''} onPick={(p) => { setBlPicker(false); addBlacklist(p); }} onClose={() => setBlPicker(false)} />}
       {dlPicker && <FolderPicker initialPath={downloadDir || root} onPick={(p) => { setDownloadDir(p); setDlPicker(false); }} onClose={() => setDlPicker(false)} />}
       {corePicker && <FolderPicker initialPath={emuCoreDir} onPick={(p) => { setEmuCoreDir(p); setCorePicker(false); }} onClose={() => setCorePicker(false)} />}
       {emuPicker && <FolderPicker mode="file" ext={['.exe']} initialPath={emuPath} onPick={(p) => { setEmuPath(p); setEmuPicker(false); }} onClose={() => setEmuPicker(false)} />}

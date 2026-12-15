@@ -5,7 +5,7 @@ export type ScanStatus =
 
 export interface ConsoleStatus {
   id: number; name: string; short_code: string; icon_url: string;
-  hash_method: HashMethod; gameCount: number; hashCount: number;
+  hash_method: HashMethod; gameCount: number; hashCount: number; ownedCount?: number;
   syncedAt: number | null; stale: boolean; syncStatus: string | null;
 }
 
@@ -33,6 +33,7 @@ export interface RateLimit { minIntervalMs: number; maxRetries: number; backoffB
 export interface Settings {
   romRoot: string; hashCacheTtlDays: number; raUsername: string;
   cacheTtls: CacheTtls; scanFileTimeoutSec: number; scanConcurrency: number; skipCollected: boolean;
+  scanBlacklist: string[];
   enabledConsoles: number[] | null; bigFileCopy: BigFileCopy;
   rateLimit: RateLimit; rahasherPath: string; downloadDir: string;
   // Ordered region/language preference: region codes ("JP") mixed with language
@@ -448,15 +449,20 @@ export const api = {
   suggestPlayable: () => j<any>('/api/library/suggest'),
   quickWins: () => j<QuickWinsResult>('/api/library/quickwins'),
   versionReport: () => j<VersionReportResult>('/api/library/version-report'),
-  consoleGames: (id: number, q: { q?: string; limit?: number; offset?: number; sort?: string } = {}) => {
+  consoleGames: (id: number, q: { q?: string; limit?: number; offset?: number; sort?: string; owned?: 'owned' | 'missing' } = {}) => {
     const p = new URLSearchParams();
     if (q.q) p.set('q', q.q);
     if (q.limit) p.set('limit', String(q.limit));
     if (q.offset) p.set('offset', String(q.offset));
     if (q.sort) p.set('sort', q.sort);
+    if (q.owned) p.set('owned', q.owned);
     return j<{ total: number; games: any[] }>(`/api/console/${id}/games?${p.toString()}`);
   },
-  searchGames: (q: string, limit = 60) => j<any[]>(`/api/games/search?q=${encodeURIComponent(q)}&limit=${limit}`),
+  searchGames: (q: string, limit = 60, owned?: 'owned' | 'missing') => {
+    const p = new URLSearchParams({ q, limit: String(limit) });
+    if (owned) p.set('owned', owned);
+    return j<any[]>(`/api/games/search?${p.toString()}`);
+  },
   userProfile: () => j<any>('/api/user/profile'),
   userGame: (id: number) => j<{ numAwarded: number; numAwardedHardcore: number; total: number; completion: string | null; totalPoints: number; points: number; pointsHardcore: number; earned: Record<string, { date: string; hardcore: boolean }>; error?: string }>(`/api/user/game/${id}`),
   userCompletion: (refresh = false) => j<{ _at: number; games: any[]; error?: string }>(`/api/user/completion${refresh ? '?refresh=1' : ''}`),

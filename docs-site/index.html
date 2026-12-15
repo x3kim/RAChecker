@@ -253,7 +253,7 @@ npm run serve      # builds the frontend + starts the server on :8088</code></pr
       </div>
 
       <h2 id="en-scan">Scanning &amp; results</h2>
-      <p>In the <strong>Scan</strong> tab, pick your ROM top folder and start — subfolders are searched recursively. You get live progress, a hit rate per system and a table with every ROM. Clicking a green row opens details (achievements, points, exact reference name, full hash).</p>
+      <p>In the <strong>Scan</strong> tab, pick your ROM top folder and start — subfolders are searched recursively (you can exclude specific folder names, relative subpaths, or full paths via the subfolder blacklist in Settings → Scanning &amp; watching). You get live progress, a hit rate per system and a table with every ROM. Clicking a green row opens details (achievements, points, exact reference name, full hash).</p>
       <p>What the statuses mean:</p>
       <table>
         <thead><tr><th>Status</th><th>Meaning</th></tr></thead>
@@ -273,7 +273,7 @@ npm run serve      # builds the frontend + starts the server on :8088</code></pr
         <li><strong>Region &amp; language</strong> — every file states its region and languages. For a file that matches, they come straight from RetroAchievements: the hash identifies that exact dump, so even a renamed file is read correctly (fetched after each scan for the games you own; the whole database on a button). Only unknown files fall back to the filename (No-Intro, GoodTools, TOSEC), and are marked as guessed. Set your preferred order in Settings → General (e.g. Japanese → Japan → Europe): the collection sorts by it, duplicates mark the copy to keep, and a game's details list which regions RetroAchievements supports and which you own. Nothing is hidden or deleted because of it.</li>
         <li><strong>Genres</strong> — RetroAchievements never hands the genre out in bulk, so RAChecker fetches it one game at a time in a resumable background job (Settings → General → Genres; automatic for the games you own, the whole database on a button). RA’s own wording is fine-grained (“2D Platforming”, “Turn-Based RPG”), so it is folded onto the 19 major genres RetroAchievements documents — filter the collection by major genre, unfold the sub-genre box for the finer ones, sort the games list by genre. Survives a rebuild of the hash database.</li>
         <li><strong>Collection diff</strong> — after each scan: what's new, newly has achievements, is lost or gone.</li>
-        <li><strong>Games</strong> — browse all achievement games per system, sortable by points, achievements or name; opening a game shows box art, all achievements with badges and the compatible ROM versions.</li>
+        <li><strong>Games</strong> — browse all achievement games per system (or search globally), sortable by points, achievements, name or genre; owned games show a green checkmark and you can filter by <em>All / In collection / Missing</em>. Opening a game shows box art, all achievements with badges and the compatible ROM versions.</li>
         <li><strong>Profile</strong> — your RA progress: points, mastered sets, completion per game.</li>
       </ul>
 
@@ -452,7 +452,7 @@ npm run serve      # baut das Frontend + startet den Server auf :8088</code></pr
       </div>
 
       <h2 id="de-scan">Scannen &amp; Ergebnisse</h2>
-      <p>Im Tab <strong>Scannen</strong> den ROM-Oberordner wählen und starten — Unterordner werden rekursiv durchsucht. Du siehst live Fortschritt, Trefferquote pro System und eine Tabelle mit jedem ROM. Ein Klick auf eine grüne Zeile öffnet die Details (Erfolge, Punkte, exakter Referenz-Name, voller Hash).</p>
+      <p>Im Tab <strong>Scannen</strong> den ROM-Oberordner wählen und starten — Unterordner werden rekursiv durchsucht (einzelne Ordnernamen, relative Unterpfade oder Vollpfade lassen sich unter Einstellungen → Scannen &amp; Überwachen per Blacklist ausschließen). Du siehst live Fortschritt, Trefferquote pro System und eine Tabelle mit jedem ROM. Ein Klick auf eine grüne Zeile öffnet die Details (Erfolge, Punkte, exakter Referenz-Name, voller Hash).</p>
       <p>Was die Status bedeuten:</p>
       <table>
         <thead><tr><th>Status</th><th>Bedeutung</th></tr></thead>
@@ -472,7 +472,7 @@ npm run serve      # baut das Frontend + startet den Server auf :8088</code></pr
         <li><strong>Region &amp; Sprache</strong> — jede Datei nennt Region und Sprachen. Bei einer Datei, die trifft, kommen sie direkt von RetroAchievements: der Hash identifiziert genau diesen Dump, also wird auch eine umbenannte Datei richtig gelesen (nach jedem Scan für deine Spiele, die ganze Datenbank per Knopfdruck). Nur unbekannte Dateien fallen auf den Dateinamen zurück (No-Intro, GoodTools, TOSEC) und sind als geraten markiert. Wunsch-Reihenfolge unter Einstellungen → Allgemein festlegen (z. B. Japanisch → Japan → Europa): danach sortiert die Sammlung, bei Duplikaten wird die Kopie zum Behalten markiert, und die Spiel-Details zeigen, welche Regionen RetroAchievements unterstützt und welche du hast. Es wird dadurch nichts ausgeblendet oder gelöscht.</li>
         <li><strong>Genres</strong> — RetroAchievements gibt das Genre nie gesammelt heraus, deshalb holt RAChecker es einzeln pro Spiel in einem abbrechbaren Hintergrund-Durchlauf (Einstellungen → Allgemein → Genres; automatisch für deine Spiele, die ganze Datenbank per Knopfdruck). RAs eigene Bezeichnungen sind sehr fein („2D Platforming“, „Turn-Based RPG“) und werden auf die 19 Hauptgenres zusammengefasst, die RetroAchievements selbst definiert — Sammlung nach Hauptgenre filtern, für die feineren das Sub-Genre-Feld aufklappen, Spieleliste nach Genre sortieren. Überlebt einen Neuaufbau der Hash-Datenbank.</li>
         <li><strong>Sammlung-Diff</strong> — nach jedem Scan: was ist neu, hat jetzt Erfolge, ist verloren oder verschwunden.</li>
-        <li><strong>Spiele</strong> — pro System alle Spiele mit Erfolgen durchstöbern, sortierbar nach Punkten, Erfolgen oder Name; ein Spiel öffnen zeigt Box-Art, alle Erfolge mit Badges und die kompatiblen ROM-Versionen.</li>
+        <li><strong>Spiele</strong> — pro System alle Spiele mit Erfolgen durchstöbern (oder global suchen), sortierbar nach Punkten, Erfolgen, Name oder Genre; Spiele in deiner Sammlung tragen einen grünen Haken und lassen sich nach <em>Alle / In Sammlung / Fehlen</em> filtern. Ein Spiel öffnen zeigt Box-Art, alle Erfolge mit Badges und die kompatiblen ROM-Versionen.</li>
         <li><strong>Profil</strong> — dein RA-Fortschritt: Punkte, gemeisterte Sets, Completion pro Spiel.</li>
       </ul>
 
